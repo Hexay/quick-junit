@@ -131,3 +131,39 @@ fn success_test_case_with_flaky_run_stays_expanded() {
         "success case with a flaky run stays expanded, got:\n{xml}"
     );
 }
+
+#[test]
+fn self_closing_children_of_reruns_are_accepted() {
+    let report = Report::deserialize_from_str(
+        r#"<testsuites><testsuite name="s" tests="2" failures="0" errors="0">
+<testcase name="a"><flakyFailure>first<stackTrace/><system-out/><system-err/><other/></flakyFailure></testcase>
+<testcase name="b"><system-out>second</system-out></testcase>
+</testsuite></testsuites>"#,
+    )
+    .expect("valid report");
+
+    let test_cases = &report.test_suites[0].test_cases;
+    assert_eq!(test_cases.len(), 2);
+    let TestCaseStatus::Success { flaky_runs } = &test_cases[0].status else {
+        panic!("expected a success, got {:?}", test_cases[0].status);
+    };
+    assert_eq!(
+        flaky_runs[0].description.as_ref().unwrap().as_str(),
+        "first"
+    );
+    assert_eq!(flaky_runs[0].system_out, None);
+}
+
+#[test]
+fn properties_with_closing_tags_are_read() {
+    let report = Report::deserialize_from_str(
+        r#"<testsuites><testsuite name="s" tests="0" failures="0" errors="0">
+<properties><property name="a" value="1"></property><property name="b" value="2"/></properties>
+</testsuite></testsuites>"#,
+    )
+    .expect("valid report");
+
+    let properties = &report.test_suites[0].properties;
+    let names: Vec<_> = properties.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, ["a", "b"]);
+}

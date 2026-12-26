@@ -3,6 +3,10 @@
 <!-- next-header -->
 ## Unreleased - ReleaseDate
 
+### Fixed
+
+- Self-closing elements such as `<system-out/>` inside reruns no longer make a report invalid, and properties written as `<property ...></property>` are no longer dropped.
+
 ## [0.9.0] - 2026-12-17
 
 ### Changed
