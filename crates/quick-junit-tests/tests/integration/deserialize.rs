@@ -3,7 +3,7 @@
 
 //! Tests for deserialization error paths and error kinds.
 
-use quick_junit::{DeserializeErrorKind, PathElement, Report, Rfc3339Timestamp};
+use quick_junit::{DeserializeErrorKind, PathElement, Report, Rfc3339Timestamp, TestCaseStatus};
 
 fn new_year_2023_utc() -> Rfc3339Timestamp {
     "2023-01-01T00:00:00Z".parse().expect("valid timestamp")
@@ -1438,6 +1438,38 @@ fn test_multiple_failure_elements() {
             PathElement::TestSuites,
             PathElement::TestSuite(0, Some("suite".to_string())),
             PathElement::TestCase(0, Some("test".to_string())),
+        ],
+    );
+}
+
+#[test]
+fn test_character_references_in_text() {
+    let report = Report::deserialize_from_str(
+        r#"<testsuites><testsuite name="s" tests="1" failures="1" errors="0">
+<testcase name="a"><failure>one&#10;two &#x3c;&amp;</failure><system-out>&#65;&#x42;&lt;</system-out></testcase>
+</testsuite></testsuites>"#,
+    )
+    .unwrap();
+    let test_case = &report.test_suites[0].test_cases[0];
+    let TestCaseStatus::NonSuccess { description, .. } = &test_case.status else {
+        panic!("expected a failure, got {:?}", test_case.status);
+    };
+    assert_eq!(description.as_ref().unwrap().as_str(), "one\ntwo <&");
+    assert_eq!(test_case.system_out.as_ref().unwrap().as_str(), "AB<");
+}
+
+#[test]
+fn test_invalid_character_reference() {
+    assert_error(
+        r#"<testsuites><testsuite name="s" tests="1" failures="0" errors="0">
+<testcase name="a"><system-out>&#x110000;</system-out></testcase>
+</testsuite></testsuites>"#,
+        |kind| matches!(kind, DeserializeErrorKind::XmlError(_)),
+        &[
+            PathElement::TestSuites,
+            PathElement::TestSuite(0, Some("s".to_string())),
+            PathElement::TestCase(0, Some("a".to_string())),
+            PathElement::SystemOut,
         ],
     );
 }

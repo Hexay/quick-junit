@@ -3,6 +3,10 @@
 <!-- next-header -->
 ## Unreleased - ReleaseDate
 
+### Fixed
+
+- Character references such as `&#10;` in text are now accepted. Previously, they were only accepted in attributes.
+
 ## [0.9.0] - 2026-12-17
 
 ### Changed
